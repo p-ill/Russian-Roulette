@@ -7,7 +7,6 @@
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Russian Roulette">
-<!-- ↓ GitHub Pages에 올린 뒤 실제 주소로 바꿔 주세요. 카카오톡은 https로 시작하는 전체 주소만 인식해요 -->
 <meta property="og:url" content="https://p-ill.github.io/Russian-Roulette/">
 <meta property="og:image" content="https://p-ill.github.io/Russian-Roulette/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -306,6 +305,7 @@
   .lie.timeout{color:#6b6459}
   @media (prefers-reduced-motion:reduce){ .rules-link{animation:none;opacity:1} }
 
+  .credit{position:fixed;right:16px;bottom:calc(4.5vh - 6px);font-size:11px;letter-spacing:.12em;color:#8a8378;z-index:4;pointer-events:none}
   .mode{position:fixed;left:16px;bottom:calc(4.5vh - 6px);font-size:10px;letter-spacing:.12em;color:#8a8378;z-index:4}
 </style>
 </head>
@@ -409,6 +409,7 @@
 <button class="btn small soundbtn" id="soundBtn" aria-pressed="true">소리 켜짐</button>
 <div class="toast" id="toast"></div>
 <p class="mode" id="modeTag"></p>
+<p class="credit">@avera9__e</p>
 
 <script>
 (() => {
