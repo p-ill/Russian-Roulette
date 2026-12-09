@@ -137,7 +137,7 @@
   .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
   .bottom{position:relative;z-index:6;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:10px}
 
-  .who{position:relative;width:150px;text-align:center;color:var(--c);transition:opacity .4s,filter .4s}
+  .who{position:relative;width:176px;text-align:center;color:var(--c);transition:opacity .4s,filter .4s}
   .who svg{width:84px;height:94px;display:block;margin:0 auto 6px;overflow:visible}
   .who.me svg{width:64px;height:72px}
   .who .nm{color:var(--bone);font-weight:700;font-size:15px}
@@ -251,14 +251,15 @@
   .dossier .hint{font-size:12px;color:#b9b1a3;text-align:right;margin-top:10px}
   .pick.rel span{font-weight:700;letter-spacing:.04em;font-size:13px}
   .who .say b{display:block}
-  .who .say .sq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-  @media (max-height:820px){
-    .table{padding-top:40px}
+  .who .say .sq{display:block}   /* 질문 전문을 그대로 보여줌 (생략 없음) */
+  @media (max-height:940px){
+    .table{padding-top:34px}
     .opp-row{min-height:0}
-    .who svg{width:56px;height:62px;margin-bottom:2px}
-    .who.me svg{width:44px;height:50px}
+    .who svg{width:46px;height:52px;margin-bottom:2px}
+    .who.me svg{width:38px;height:44px}
+    .who .nm{font-size:14px}
+    .who .badge{margin-top:1px}
     .who .say{margin-top:3px}
-    .who .say .sq{-webkit-line-clamp:2}
     #cyl,.timer{width:clamp(72px,13vmin,120px)}
     .mid{margin:2px 0 8px}
     .center{gap:4px}
