@@ -735,6 +735,7 @@ const AWAY_MS = 15000;   // 연결이 끊긴 사람을 자리에서 정리하기
 /* ---------- 테스트 모드: localStorage + BroadcastChannel ---------- */
 const LocalNet = {
   label: '테스트 모드 · 같은 브라우저의 탭끼리만 연결돼요',
+  bump(){},   // 통계는 온라인 모드에서만 쌓음
   ch: ('BroadcastChannel' in window) ? new BroadcastChannel('rr-rooms') : null,
   listeners: new Set(),
   key: c => 'rr_room_' + c,
@@ -791,6 +792,15 @@ function makeFirebaseNet(cfg){
   const ref = c => db.ref('rooms/' + c);
   return {
     label: '온라인 모드',
+    // 통계 카운터: stats/총계 와 stats/daily/날짜 에 +n. 보안 규칙으로 읽기는 막혀 있어 콘솔에서만 보임
+    bump(key, n = 1){
+      try {
+        const inc = firebase.database.ServerValue.increment(n);
+        const day = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);   // 한국 날짜
+        db.ref('stats/' + key).set(inc).catch(() => {});
+        db.ref('stats/daily/' + day + '/' + key).set(inc).catch(() => {});
+      } catch {}
+    },
     async get(c){ return (await ref(c).get()).val(); },
     async transact(c, fn){
       const res = await ref(c).transaction(cur => {
@@ -1585,7 +1595,9 @@ function relDiagram(r, g){
     <defs>${defs}</defs>${edges}${nodes}${labels}</svg>`;
 }
 
+let endCounted = null;
 function renderSheet(r, g){
+  if (r.host === me.id && endCounted !== g.endAt){ endCounted = g.endAt; Net.bump(g.reason === 'abandon' ? 'abandoned' : 'finished'); }
   const d = new Date(r.startedAt || Date.now());
   const ymd = `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
   const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -1763,6 +1775,7 @@ async function createRoom(){
                  players: { [me.id]: { name: me.name, color: 0, joinedAt: now, seen: now } } };
   const r = await Net.transact(code, cur => cur ? undefined : room);
   if (!r || !r.players || !r.players[me.id]) return '방을 만들지 못했어요. 다시 시도해 주세요';
+  Net.bump('rooms');
   enterRoom(code);
 }
 async function joinRoom(code){
@@ -1844,10 +1857,15 @@ $('copyCode').onclick = () => copy(roomCode, '코드를 복사했어요');
 $('copyLink').onclick = () => copy(location.href.split('?')[0] + '?room=' + roomCode, '초대 링크를 복사했어요');
 $('leaveBtn').onclick = leave;
 $('quitBtn').onclick = () => { if (confirm('테이블을 떠나시겠어요?')) leave(); };
-$('startBtn').onclick = () => Net.transact(roomCode, r => {
-  if (!r || r.host !== me.id || byJoin(r.players).length < MIN_PLAYERS) return;
-  r.status = 'playing'; r.startedAt = Date.now(); r.game = newGame(r); r.chat = null; return r;
-});
+$('startBtn').onclick = async () => {
+  let n = 0;
+  const r = await Net.transact(roomCode, r => {
+    if (!r || r.host !== me.id || byJoin(r.players).length < MIN_PLAYERS || r.status !== 'lobby') return;
+    n = byJoin(r.players).length;
+    r.status = 'playing'; r.startedAt = Date.now(); r.game = newGame(r); r.chat = null; return r;
+  });
+  if (n && r && r.status === 'playing'){ Net.bump('games'); Net.bump('players', n); }
+};
 
 /* ---------- 주최자: 끊긴 사람 정리, 주최자 승계 ---------- */
 const awaySince = {};
