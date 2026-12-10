@@ -246,6 +246,12 @@
   .qa-who{font-size:13px}
   .qa-q{font-family:'Noto Serif KR',serif;font-size:15px;margin:4px 0;line-height:1.6}
   .qa-a{font-size:13px;color:#3d3832}
+  .log{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+  .log-sep{font-family:'Noto Serif KR',serif;font-weight:700;font-size:12px;letter-spacing:.2em;color:#6b6459;border-bottom:1px dashed rgba(0,0,0,.25);margin:14px 0 6px;padding-bottom:3px}
+  .log-line{display:grid;grid-template-columns:3.4em auto minmax(0,1fr);gap:8px;align-items:baseline;font-size:13px;line-height:1.6;padding:2px 0 2px 8px;border-left:4px solid var(--c)}
+  .log-t{color:#6b6459;font-variant-numeric:tabular-nums}
+  .log-line b{white-space:nowrap}
+  .log-x{word-break:keep-all;overflow-wrap:anywhere}
   .dossier .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}
   .dossier .actions .grow{flex:1}
   .dossier .hint{font-size:12px;color:#b9b1a3;text-align:right;margin-top:10px}
@@ -1358,7 +1364,18 @@ $('chatForm').addEventListener('submit', e => {
     c[at.toString(36) + me.id.slice(0, 4)] = { from: me.id, text: text.slice(0, 60), at };
     const keys = Object.keys(c).sort((a, b) => c[a].at - c[b].at);
     while (keys.length > 20) delete c[keys.shift()];
-    r.chat = c; return r;
+    r.chat = c;
+    // 판 전체 대화 기록: 조서 4장에 들어감 (한 판 최대 400개)
+    const g = r.game;
+    if (r.status === 'playing' && g && g.phase !== 'end'){
+      const log = obj(g.log);
+      if (Object.keys(log).length < 400){
+        const where = g.phase === 'turn' || (g.phase === 'confess' && g.qround > 0) ? `${g.round}라운드` : g.phase === 'relate' ? '관계' : g.phase === 'load' ? '장전' : '시작 전';
+        log[at.toString(36) + me.id.slice(0, 4)] = { from: me.id, text: text.slice(0, 60), at, where };
+        g.log = log;
+      }
+    }
+    return r;
   });
 });
 function updateBubbles(){
@@ -1613,7 +1630,7 @@ function renderSheet(r, g){
   const clip = `<svg class="clip" viewBox="0 0 40 110" aria-hidden="true"><path d="M12 100V22a8 8 0 0 1 16 0v70a12 12 0 0 1-24 0V14a14 14 0 0 1 28 0v62"
     fill="none" stroke="#8d877c" stroke-width="3.2" stroke-linecap="round"/></svg>`;
   const head = (k, title) => `${clip}<header class="sh-head">
-    <p class="kick">CONFIDENTIAL · ${k} / 3</p><h2>사건 조서</h2><p class="no">${caseNo}</p>
+    <p class="kick">CONFIDENTIAL · ${k} / 4</p><h2>사건 조서</h2><p class="no">${caseNo}</p>
     <p class="sh-title">${title}</p></header>`;
   const who = id => `<b style="border-bottom:3px solid ${colorOf(r, id)}">${esc(nameOf(r, id))}</b>`;
 
@@ -1676,12 +1693,25 @@ function renderSheet(r, g){
     ${qa || '<p class="note">진술 기록 없음</p>'}
   </article>`;
 
+  const logRows = Object.values(obj(g.log)).sort((a, b) => a.at - b.at);
+  const hhmm = t => { const x = new Date(t); return String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0'); };
+  let lastWhere = null;
+  const chatHTML = logRows.map(m => {
+    const sep = m.where !== lastWhere ? `<p class="log-sep">${esc(m.where)}</p>` : '';
+    lastWhere = m.where;
+    return `${sep}<p class="log-line" style="--c:${colorOf(r, m.from)}"><span class="log-t">${hhmm(m.at)}</span><b>${esc(nameOf(r, m.from))}</b><span class="log-x">${esc(m.text)}</span></p>`;
+  }).join('');
+  const p4 = `<article class="sheet" data-page="3" hidden>${head(4, 'IV. 대화 기록')}
+    <p class="note">게임이 시작된 뒤 테이블에서 오간 말 ${logRows.length}건.</p>
+    <div class="log">${chatHTML || '<p class="note">기록된 대화 없음</p>'}</div>
+  </article>`;
+
   const isHost = r.host === me.id;
   $('sheet').innerHTML = `
     <nav class="tabs" role="tablist">
-      <button class="tab on" data-pg="0">I 개요</button><button class="tab" data-pg="1">II 관계</button><button class="tab" data-pg="2">III 진술</button>
+      <button class="tab on" data-pg="0">I 개요</button><button class="tab" data-pg="1">II 관계</button><button class="tab" data-pg="2">III 진술</button><button class="tab" data-pg="3">IV 대화</button>
     </nav>
-    <div id="pages">${p1}${p2}${p3}</div>
+    <div id="pages">${p1}${p2}${p3}${p4}</div>
     <div class="actions">
       <button class="btn small" id="saveOne">이 장 저장</button>
       <button class="btn small" id="saveAll">전체 저장</button>
@@ -1718,8 +1748,8 @@ async function saveSheet(all, code){
     if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const pages = [...document.querySelectorAll('#pages .sheet')];
-    const NAMES = ['1_개요', '2_관계', '3_진술'];
-    const idx = all ? [0, 1, 2] : [sheetPage];
+    const NAMES = ['1_개요', '2_관계', '3_진술', '4_대화'];
+    const idx = all ? pages.map((_, i) => i) : [sheetPage];
     // 전체 저장은 세 장을 각각 따로 받음
     for (const k of idx){
       const p = pages[k], was = p.hidden; p.hidden = false;
