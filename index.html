@@ -1786,10 +1786,10 @@ async function saveSheet(all, code){
 function renderMode(r){
   const m = r.mode === 'unlimited' ? 'unlimited' : 'normal', isHost = r.host === me.id;
   const desc = m === 'unlimited'
-    ? '제한 시간 없이, 모두가 고를 때까지 기다려요. 채팅은 150자까지, 말풍선은 30초 동안 떠 있어요.'
-    : '단계마다 제한 시간이 있어요. 시간이 지나면 자동으로 처리돼요.';
+    ? '제한 시간이 존재하지 않습니다. 보다 풍부한 롤플레잉이 가능해집니다.'
+    : '턴마다 제한 시간이 존재합니다. 시간이 끝나면 자동으로 처리됩니다.';
   const btn = (k, label) => `<button class="btn small${m === k ? ' sel' : ''}" data-mode="${k}" ${isHost ? '' : 'disabled'} aria-pressed="${m === k}">${label}</button>`;
-  const html = `<div class="plabel">게임 모드${isHost ? '' : ' · 주최자가 정해요'}</div>
+  const html = `<div class="plabel">게임 모드${isHost ? '' : ' · 주최자가 선택할 수 있습니다.'}</div>
     <div class="row">${btn('normal', '기본 모드')}${btn('unlimited', '무제한 모드')}</div>
     <p class="mode-desc">${desc}</p>`;
   if ($('modePick').dataset.html !== html){ $('modePick').innerHTML = html; $('modePick').dataset.html = html; }
