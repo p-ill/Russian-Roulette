@@ -112,6 +112,11 @@
   .sw.mine{border-color:var(--bone);box-shadow:0 0 0 3px #000,0 0 16px currentColor}
   .sw:disabled{cursor:not-allowed;opacity:.22}
   .sw:disabled::after{content:'';position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--bone);transform:rotate(45deg)}
+  .modepick{margin:0 0 18px;text-align:center}
+  .modepick .plabel{font-size:11px;letter-spacing:.3em;color:#cfc7b8;margin-bottom:8px}
+  .modepick .btn:disabled{opacity:.45}
+  .modepick .btn.sel:disabled{opacity:1}
+  .mode-desc{font-size:12px;color:#b9b1a3;margin-top:8px;line-height:1.6}
   .status{color:#ddd6c9;font-size:13px;min-height:1.5em;margin-bottom:22px}
 
   .modal{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -342,6 +347,7 @@
   </div>
   <div class="seats" id="seats"></div>
   <div class="palette" id="palette"></div>
+  <div class="modepick" id="modePick"></div>
   <p class="status" id="lobbyStatus"></p>
   <div class="row">
     <button class="btn" id="leaveBtn">나가기</button>
@@ -408,7 +414,7 @@
       <li><b>격발</b> 차례가 오면 총구를 댈 곳을 고른다. <em>머리</em>는 맞으면 즉사. <em>허벅지</em>는 맞아도 대개 살아남지만 한 판에 한 번뿐이고, 빈 약실이어도 기회는 사라진다. 어디에 댔는지는 결과가 나올 때까지 아무도 모른다.</li>
       <li><b>종료</b> 누군가 죽거나 총알이 다 떨어지면 끝. 모든 진술과 속마음이 사건 조서로 공개된다.</li>
     </ol>
-    <p class="rules-note">단계마다 제한 시간이 있다. 시간이 지나면 관계는 무관심, 장전은 넣지 않음, 진술은 침묵, 격발은 머리로 처리된다.</p>
+    <p class="rules-note">기본 모드에서는 단계마다 제한 시간이 있다. 시간이 지나면 관계는 무관심, 장전은 넣지 않음, 진술은 침묵, 격발은 머리로 처리된다. 주최자가 대기실에서 <b>무제한 모드</b>를 고르면 제한 시간 없이, 모두가 고를 때까지 기다린다.</p>
     <div class="row"><button class="btn small primary" id="rulesClose">확인</button></div>
   </div>
 </div>
@@ -920,6 +926,7 @@ function onRoom(r){
   $('roomCode').textContent = r.code;
   $('seats').innerHTML = seatsHTML(r);
   renderPalette(r);
+  renderMode(r);
   const isHost = r.host === me.id, n = list.length;
   $('startBtn').hidden = !isHost;
   $('startBtn').disabled = n < MIN_PLAYERS;
@@ -959,6 +966,9 @@ async function leave(){
          → 차례(turn) … 라운드가 끝날 때마다 진술(confess) … → 종료(end)
    ===================================================================== */
 const PHASE_MS = { relate: 60000, load: 30000, confess: 45000 };   // 단계별 제한 시간
+// 무제한 모드: 제한 시간·자동 처리 없음, 긴 채팅, 오래 떠 있는 말풍선
+const isUnlimited = g => !!(g && g.mode === 'unlimited');
+const CHAT_MAX = g => isUnlimited(g) ? 150 : 60;
 const CHAMBERS = 7, TURN_MS = 25000, REVEAL_MS = 2900, SPIN_MS = 2700, BUBBLE_MS = 6000;
 const PARTS = { head: { name: '머리', death: 1 }, thigh: { name: '허벅지', death: .2 } };
 
@@ -1021,7 +1031,7 @@ function newGame(r){
     roster[id] = { name: r.players[id].name, color: r.players[id].color };
     qoff[id] = Math.random() * 3 | 0;
   }
-  return { phase: 'relate', order, roster, qoff, rels: {}, loads: {}, ask: {}, answers: {}, shots: {},
+  return { mode: r.mode === 'unlimited' ? 'unlimited' : 'normal', phase: 'relate', order, roster, qoff, rels: {}, loads: {}, ask: {}, answers: {}, shots: {},
            chambers: null, pos: 0, turn: 0, round: 0, qround: 0, shotRound: {},
            thigh: {}, heads: {}, wounded: {}, dead: null, last: null,
            phaseAt: Date.now(), turnStart: 0, endAt: 0, dealer: false, bullets: 0, reason: '' };
@@ -1243,6 +1253,8 @@ function cylSVG(g){
 
 function renderGame(r){
   const g = r.game; lastRoom = r;
+  $('chatInput').maxLength = CHAT_MAX(g);
+  $('chatInput').placeholder = isUnlimited(g) ? '한마디 던지기 (최대 150자)' : '한마디 던지기';
   const n = g.order.length, mi = Math.max(0, g.order.indexOf(me.id));
   const opps = []; for (let k = 1; k < n; k++) opps.push(g.order[(mi + k) % n]);
   let L = [], T = [], R = [];
@@ -1333,7 +1345,7 @@ function renderPanel(r, g){
   } else if (g.phase === 'end'){
     msg = 'CASE CLOSED';
   }
-  $('phaseMsg').textContent = msg;
+  $('phaseMsg').textContent = msg && isUnlimited(g) ? msg + ' · 무제한' : msg;
   if (pnl.dataset.html !== html){ pnl.innerHTML = html; pnl.dataset.html = html; }
 }
 
@@ -1361,7 +1373,7 @@ $('chatForm').addEventListener('submit', e => {
   Net.transact(roomCode, r => {
     if (!r) return;
     const c = obj(r.chat), at = Date.now();
-    c[at.toString(36) + me.id.slice(0, 4)] = { from: me.id, text: text.slice(0, 60), at };
+    c[at.toString(36) + me.id.slice(0, 4)] = { from: me.id, text: text.slice(0, CHAT_MAX(r.game)), at };
     const keys = Object.keys(c).sort((a, b) => c[a].at - c[b].at);
     while (keys.length > 20) delete c[keys.shift()];
     r.chat = c;
@@ -1371,7 +1383,7 @@ $('chatForm').addEventListener('submit', e => {
       const log = obj(g.log);
       if (Object.keys(log).length < 400){
         const where = g.phase === 'turn' || (g.phase === 'confess' && g.qround > 0) ? `${g.round}라운드` : g.phase === 'relate' ? '관계' : g.phase === 'load' ? '장전' : '시작 전';
-        log[at.toString(36) + me.id.slice(0, 4)] = { from: me.id, text: text.slice(0, 60), at, where };
+        log[at.toString(36) + me.id.slice(0, 4)] = { from: me.id, text: text.slice(0, CHAT_MAX(g)), at, where };
         g.log = log;
       }
     }
@@ -1381,7 +1393,7 @@ $('chatForm').addEventListener('submit', e => {
 function updateBubbles(){
   const now = Date.now();
   document.querySelectorAll('#stage .bubble').forEach(b => {
-    b.classList.toggle('show', now - (+b.dataset.at) < BUBBLE_MS);
+    b.classList.toggle('show', now - (+b.dataset.at) < (isUnlimited(lastRoom && lastRoom.game) ? 30000 : BUBBLE_MS));
   });
 }
 
@@ -1491,15 +1503,16 @@ setInterval(() => {
   const r = lastRoom; if (!r || !r.game || $('stage').hidden) return;
   const g = r.game, now = Date.now(), isHost = r.host === me.id;
   updateBubbles();
+  const PL = isUnlimited(g) ? {} : PHASE_MS, TL = isUnlimited(g) ? Infinity : TURN_MS;
 
   const bar = $('timerBar');
   let tStart = 0, tDur = 0;
-  if (g.phase === 'turn' && now >= g.turnStart){ tStart = g.turnStart; tDur = TURN_MS; }
-  else if (PHASE_MS[g.phase] && now >= g.phaseAt){ tStart = g.phaseAt; tDur = PHASE_MS[g.phase]; }
+  if (g.phase === 'turn' && now >= g.turnStart && TL !== Infinity){ tStart = g.turnStart; tDur = TL; }
+  else if (PL[g.phase] && now >= g.phaseAt){ tStart = g.phaseAt; tDur = PL[g.phase]; }
   bar.style.width = tDur ? Math.max(0, 1 - (now - tStart) / tDur) * 100 + '%' : '0';
 
   // 관계·장전·진술 시간 초과 → 지금까지 고른 것(없으면 기본값)으로 자동 제출
-  const lim = PHASE_MS[g.phase];
+  const lim = PL[g.phase];
   if (lim && r.players[me.id] && now > g.phaseAt + lim && autoPhase !== g.phase + g.phaseAt){
     autoPhase = g.phase + g.phaseAt;
     if (g.phase === 'relate' && !obj(g.rels)[me.id]){
@@ -1519,7 +1532,7 @@ setInterval(() => {
   if (g.phase === 'confess' && Math.abs(now - g.phaseAt) < 350) renderGame(r);
 
   // 내 차례 시간 초과 → 고른 부위(없으면 머리)로 자동 격발
-  if (g.phase === 'turn' && g.order[g.turn] === me.id && now > g.turnStart + TURN_MS && autoFired !== g.turnStart){
+  if (g.phase === 'turn' && g.order[g.turn] === me.id && now > g.turnStart + TL && autoFired !== g.turnStart){
     autoFired = g.turnStart;
     fireFor(me.id, pickPart || 'head');
   }
@@ -1541,10 +1554,10 @@ setInterval(() => {
       act((r2, g2) => { if (g2.phase !== 'turn' || r2.players[g2.order[g2.turn]]) return false;
         if (present(r2, g2).length < MIN_PLAYERS) return maybeAdvance(r2, g2);
         advanceTurn(r2, g2, 0); });
-    } else if (g.phase === 'turn' && now > g.turnStart + TURN_MS + 4000){
+    } else if (g.phase === 'turn' && now > g.turnStart + TL + 4000){
       hostBusy = now + 1200;
       fireFor(g.order[g.turn], 'head');
-    } else if (PHASE_MS[g.phase] && now > g.phaseAt + PHASE_MS[g.phase] + 4000){
+    } else if (PL[g.phase] && now > g.phaseAt + PL[g.phase] + 4000){
       // 응답 없는 사람(연결 끊김 등)을 기본값으로 채우고 넘김
       hostBusy = now + 1200;
       const ph = g.phase, at = g.phaseAt;
@@ -1644,7 +1657,7 @@ function renderSheet(r, g){
     : `<tr><td colspan="5">격발 기록 없음</td></tr>`;
   const p1 = `<article class="sheet" data-page="0">${head(1, 'I. 개요')}
     <div class="meta">일시 ${ymd} ${hm} · 장소 지하 바, 원형 테이블<br>
-      참석자 ${g.order.length}명 · 진행 ${rounds}라운드 · 격발 ${shots.length}회<br>
+      참석자 ${g.order.length}명 · ${isUnlimited(g) ? '무제한 모드' : '기본 모드'} · 진행 ${rounds}라운드 · 격발 ${shots.length}회<br>
       실제 장전된 총알 ${g.bullets || 0}발 (기본 1발 + 참석자 ${Math.max(0, (g.bullets || 1) - 1)}발)</div>
     <p class="verdict">${verdict}</p>
     <h5>참석자</h5>
@@ -1768,6 +1781,27 @@ async function saveSheet(all, code){
     btn.disabled = false; btn.textContent = label;
   }
 }
+
+/* ---------- 게임 모드 (주최자가 고름) ---------- */
+function renderMode(r){
+  const m = r.mode === 'unlimited' ? 'unlimited' : 'normal', isHost = r.host === me.id;
+  const desc = m === 'unlimited'
+    ? '제한 시간 없이, 모두가 고를 때까지 기다려요. 채팅은 150자까지, 말풍선은 30초 동안 떠 있어요.'
+    : '단계마다 제한 시간이 있어요. 시간이 지나면 자동으로 처리돼요.';
+  const btn = (k, label) => `<button class="btn small${m === k ? ' sel' : ''}" data-mode="${k}" ${isHost ? '' : 'disabled'} aria-pressed="${m === k}">${label}</button>`;
+  const html = `<div class="plabel">게임 모드${isHost ? '' : ' · 주최자가 정해요'}</div>
+    <div class="row">${btn('normal', '기본 모드')}${btn('unlimited', '무제한 모드')}</div>
+    <p class="mode-desc">${desc}</p>`;
+  if ($('modePick').dataset.html !== html){ $('modePick').innerHTML = html; $('modePick').dataset.html = html; }
+}
+$('modePick').addEventListener('click', e => {
+  const b = e.target.closest('[data-mode]'); if (!b || b.disabled) return;
+  const m = b.dataset.mode;
+  Net.transact(roomCode, r => {
+    if (!r || r.host !== me.id || r.status !== 'lobby' || (r.mode || 'normal') === m) return;
+    r.mode = m; return r;
+  });
+});
 
 /* ---------- 색상 선택 (선점된 색은 실시간으로 잠김) ---------- */
 function renderPalette(r){
