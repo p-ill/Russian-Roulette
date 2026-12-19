@@ -799,9 +799,13 @@ const LocalNet = {
 };
 
 /* ---------- 온라인 모드: Firebase Realtime Database ---------- */
+// 모든 기기가 Firebase 서버 시계에 맞춤: PC마다 시계가 달라도 연출·차례·타이머가 같은 순간에 넘어가도록
+const _realNow = Date.now.bind(Date); let CLOCK_OFFSET = 0;
+Date.now = () => _realNow() + CLOCK_OFFSET;
 function makeFirebaseNet(cfg){
   firebase.initializeApp(cfg);
   const db = firebase.database();
+  db.ref('.info/serverTimeOffset').on('value', s => { CLOCK_OFFSET = +s.val() || 0; });
   const ref = c => db.ref('rooms/' + c);
   return {
     label: '온라인 모드',
