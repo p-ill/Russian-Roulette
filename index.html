@@ -1226,10 +1226,14 @@ function whoHTML(r, g, id, isMe){
     <div class="nm">${esc(nameOf(r, id))}${isMe ? ' (나)' : ''}</div>
     ${badge ? `<div class="badge">${badge}</div>` : ''}${say}</div>`;
 }
+// 말풍선 시간은 보낸 사람 PC 시계가 아니라 '내 화면에 처음 도착한 시각'으로 잼 (PC마다 시계가 달라도 보이도록)
+const msgSeen = new Map(); let msgJoinAt = 0, msgRoom = '';
 function latestMsg(r, id){
-  let m = null;
-  for (const x of Object.values(obj(r.chat))) if (x.from === id && (!m || x.at > m.at)) m = x;
-  return m;
+  let m = null, k = null;
+  for (const [kk, x] of Object.entries(obj(r.chat))) if (x.from === id && (!m || x.at > m.at)) { m = x; k = kk; }
+  if (!m) return null;
+  if (!msgSeen.has(k)) msgSeen.set(k, Date.now() - msgJoinAt < 1500 ? 1 : Date.now());   // 입장 직후 이미 있던 메시지는 안 띄움
+  return Object.assign({}, m, { at: msgSeen.get(k) });
 }
 function cylSVG(g){
   const cx = 70, cy = 70, holes = [];
@@ -1252,7 +1256,7 @@ function cylSVG(g){
 }
 
 function renderGame(r){
-  const g = r.game; lastRoom = r;
+  const g = r.game; if (msgRoom !== r.code) { msgRoom = r.code; msgJoinAt = Date.now(); } lastRoom = r;
   $('chatInput').maxLength = CHAT_MAX(g);
   $('chatInput').placeholder = isUnlimited(g) ? '한마디 던지기 (최대 150자)' : '한마디 던지기';
   const n = g.order.length, mi = Math.max(0, g.order.indexOf(me.id));
@@ -1786,10 +1790,10 @@ async function saveSheet(all, code){
 function renderMode(r){
   const m = r.mode === 'unlimited' ? 'unlimited' : 'normal', isHost = r.host === me.id;
   const desc = m === 'unlimited'
-    ? '제한 시간이 존재하지 않습니다. 보다 풍부한 롤플레잉이 가능해집니다.'
-    : '턴마다 제한 시간이 존재합니다. 시간이 끝나면 자동으로 처리됩니다.';
+    ? '제한 시간 없이, 모두가 고를 때까지 기다려요. 채팅은 150자까지, 말풍선은 30초 동안 떠 있어요.'
+    : '단계마다 제한 시간이 있어요. 시간이 지나면 자동으로 처리돼요.';
   const btn = (k, label) => `<button class="btn small${m === k ? ' sel' : ''}" data-mode="${k}" ${isHost ? '' : 'disabled'} aria-pressed="${m === k}">${label}</button>`;
-  const html = `<div class="plabel">게임 모드${isHost ? '' : ' · 주최자가 선택할 수 있습니다.'}</div>
+  const html = `<div class="plabel">게임 모드${isHost ? '' : ' · 주최자가 정해요'}</div>
     <div class="row">${btn('normal', '기본 모드')}${btn('unlimited', '무제한 모드')}</div>
     <p class="mode-desc">${desc}</p>`;
   if ($('modePick').dataset.html !== html){ $('modePick').innerHTML = html; $('modePick').dataset.html = html; }
