@@ -186,7 +186,8 @@
     font:400 14px 'Noto Serif KR',serif;padding:9px 12px;outline:none;border-radius:0;min-width:0}
   .chat input:focus{border-color:var(--bone)}
   .quit{position:fixed;top:calc(4.5vh - 15px);right:16px;z-index:8}
-  @media (max-width:560px){ .foot{bottom:calc(4.5vh + 14px)} }
+  @media (max-width:560px){ .foot{bottom:calc(4.5vh + 14px)}
+    #oppLeft .bubble,#oppRight .bubble{max-width:104px;padding:6px 8px;font-size:12px} }
   .soundbtn{position:fixed;top:calc(4.5vh - 15px);left:16px;z-index:9}
   .who .bubble{z-index:7}
 
@@ -1232,7 +1233,7 @@ function latestMsg(r, id){
   let m = null, k = null;
   for (const [kk, x] of Object.entries(obj(r.chat))) if (x.from === id && (!m || x.at > m.at)) { m = x; k = kk; }
   if (!m) return null;
-  if (!msgSeen.has(k)) msgSeen.set(k, Date.now() - msgJoinAt < 1500 ? 1 : Date.now());   // 입장 직후 이미 있던 메시지는 안 띄움
+  if (!msgSeen.has(k)) msgSeen.set(k, Date.now());   // 입장할 때 이미 있던 메시지는 renderGame에서 미리 1(옛것)로 표시
   return Object.assign({}, m, { at: msgSeen.get(k) });
 }
 function cylSVG(g){
@@ -1256,7 +1257,7 @@ function cylSVG(g){
 }
 
 function renderGame(r){
-  const g = r.game; if (msgRoom !== r.code) { msgRoom = r.code; msgJoinAt = Date.now(); } lastRoom = r;
+  const g = r.game; if (msgRoom !== r.code) { msgRoom = r.code; for (const k of Object.keys(obj(r.chat))) msgSeen.set(k, 1); } lastRoom = r;
   $('chatInput').maxLength = CHAT_MAX(g);
   $('chatInput').placeholder = isUnlimited(g) ? '한마디 던지기 (최대 150자)' : '한마디 던지기';
   const n = g.order.length, mi = Math.max(0, g.order.indexOf(me.id));
